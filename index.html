@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PELRINA DIGITAL - Dijital reklam, tasarım, hizmet katalogları ve yaratıcı çözümler.">
+  <meta name="theme-color" content="#121212">
+  <title>PELRINA DIGITAL | Yaratıcılığın dijital gücü.</title>
+
+  <style>
+    :root {
+      --gold: #d4b678;
+      --light-gold: #e6d2a7;
+      --background: #090909;
+      --panel: #121212;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: var(--background);
+      color: var(--light-gold);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      padding: 32px 24px;
+      background: var(--panel);
+      border: 1px solid #29251d;
+      border-radius: 24px;
+      box-shadow: 0 20px 60px #0008;
+    }
+
+    header {
+      text-align: center;
+      padding: 10px 0 28px;
+      border-bottom: 1px solid #a58b55;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(24px, 5vw, 34px);
+      letter-spacing: 1.5px;
+      color: var(--gold);
+    }
+
+    .slogan {
+      margin: 0;
+      font-size: 16px;
+      color: var(--gold);
+    }
+
+    nav {
+      display: grid;
+      gap: 15px;
+    }
+
+    .menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 22px 18px;
+      border: 1px solid #8d784e;
+      border-radius: 15px;
+      background: transparent;
+      color: var(--light-gold);
+      text-decoration: none;
+      text-align: left;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.25s ease;
+    }
+
+    .menu-item:hover,
+    .menu-item:focus-visible {
+      background: #d4b678;
+      color: #121212;
+      transform: translateY(-2px);
+    }
+
+    .arrow {
+      font-size: 25px;
+      font-weight: 400;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      color: #999;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 16px;
+      }
+
+      .container {
+        padding: 24px 16px;
+      }
+
+      .menu-item {
+        padding: 19px 14px;
+        font-size: 15px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .menu-item {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <h1>PELRINA DIGITAL</h1>
+      <p class="slogan">Yaratıcılığın dijital gücü.</p>
+    </header>
+
+    <nav aria-label="Hizmetlerimiz">
+      <button class="menu-item" onclick="hazirlaniyor()">
+        Hizmet ve Fiyat Kataloğu
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
+
+      <button class="menu-item" onclick="hazirlaniyor()">
+        Hızlı Satış Kataloğu
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
+
+      <button class="menu-item" onclick="hazirlaniyor()">
+        Reklam Videolarımız
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
+
+      <button class="menu-item" onclick="hazirlaniyor()">
+        Fiyat Teklifi Alın
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
+    </nav>
+
+    <footer>
+      © 2026 PELRINA DIGITAL<br>
+      Tüm hakları saklıdır.
+    </footer>
+  </main>
+
+  <script>
+    function hazirlaniyor() {
+      alert("Bu bölüm çok yakında hizmetinizde.");
+    }
+  </script>
+</body>
+</html>
