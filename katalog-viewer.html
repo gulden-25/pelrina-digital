@@ -121,7 +121,51 @@ viewport,
 transform:[d.ratio,0,0,d.ratio,0,0]
 }).promise;
 
-return canvas;
+
+const wrapper=document.createElement('div');
+wrapper.style.position='relative';
+wrapper.style.flexShrink='0';
+wrapper.style.width=viewport.width+'px';
+wrapper.style.height=viewport.height+'px';
+wrapper.appendChild(canvas);
+
+const annotations=await p.getAnnotations({intent:'display'});
+
+for(const annotation of annotations){
+  if(annotation.subtype!=='Link'||!annotation.rect)continue;
+
+  let url;
+  try{
+    url=new URL(annotation.url);
+    if(!['https:','http:','mailto:','tel:'].includes(url.protocol))continue;
+  }catch(e){
+    continue;
+  }
+
+  const rect=viewport.convertToViewportRectangle(annotation.rect);
+  const link=document.createElement('a');
+
+  link.href=url.href;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  link.title='Bağlantıyı aç';
+  link.setAttribute('aria-label','Katalog bağlantısını aç');
+
+  Object.assign(link.style,{
+    position:'absolute',
+    left:Math.min(rect[0],rect[2])+'px',
+    top:Math.min(rect[1],rect[3])+'px',
+    width:Math.abs(rect[2]-rect[0])+'px',
+    height:Math.abs(rect[3]-rect[1])+'px',
+    cursor:'pointer',
+    zIndex:'2'
+  });
+
+  wrapper.appendChild(link);
+}
+
+return wrapper;
+
 })();
 
 cache.set(cacheKey,promise);
