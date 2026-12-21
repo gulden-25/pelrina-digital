@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PELRINA DIGITAL | Katalog</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#d4af37;font-family:Arial,sans-serif}
+header{text-align:center;padding:22px 12px;border-bottom:1px solid #55451f}
+h1{font-size:24px;letter-spacing:3px;margin:0 0 8px}
+#catalogTitle{font-size:14px;color:#eee}
+.toolbar{position:sticky;top:0;z-index:10;background:#181818;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;padding:12px;border-bottom:1px solid #55451f}
+button,a.btn{background:#202020;color:#d4af37;border:1px solid #d4af37;border-radius:6px;padding:10px 14px;font-size:14px;cursor:pointer;text-decoration:none}
+button:hover,a.btn:hover{background:#d4af37;color:#111}
+button:disabled{opacity:.35;cursor:default}
+#pageInfo{font-size:14px;min-width:65px;text-align:center}
+#viewer{padding:18px 10px;overflow:auto;text-align:center}
+canvas{display:block;margin:auto;background:white;box-shadow:0 4px 25px #0009}
+#status{text-align:center;padding:12px;color:#ddd}
+footer{text-align:center;padding:20px;font-size:12px;letter-spacing:2px}
+@media(max-width:600px){
+h1{font-size:19px}
+button,a.btn{padding:9px;font-size:12px}
+.toolbar{gap:5px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>PELRINA DIGITAL</h1>
+<div id="catalogTitle"></div>
+</header>
+
+<div class="toolbar">
+<a class="btn" href="./">Ana Sayfa</a>
+<button id="prev" disabled>❮</button>
+<span id="pageInfo">— / —</span>
+<button id="next" disabled>❯</button>
+<button id="minus" aria-label="Uzaklaştır">−</button>
+<button id="plus" aria-label="Yakınlaştır">+</button>
+<button id="fit">Sığdır</button>
+<button id="full">Tam Ekran</button>
+<a class="btn" id="download" download>PDF İndir</a>
+</div>
+
+<div id="status" role="status">Katalog yükleniyor...</div>
+<main id="viewer">
+<canvas id="pdfCanvas"></canvas>
+</main>
+<footer>YARATICILIĞIN DİJİTAL GÜCÜ</footer>
+
+<script type="module">
+import * as pdfjsLib from
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+const catalogs = {
+ana: {
+title:'Ana Hizmet ve Fiyat Kataloğu',
+file:'PELRINA-DIGITAL-Ana-Katalog-Final.pdf'
+},
+hizli: {
+title:'Hızlı Satış Kataloğu',
+file:'PELRINA-DIGITAL-Hizli-Satis-Katalogu-Final.pdf'
+}
+};
+
+const key = new URLSearchParams(location.search).get('katalog');
+const catalog = key === 'hizli' ? catalogs.hizli : catalogs.ana;
+const $ = id => document.getElementById(id);
+
+$('catalogTitle').textContent = catalog.title;
+$('download').href = catalog.file;
+
+let pdf, page = 1, zoom = 1;
+let rendering = false, pending = false;
+
+async function render(){
+if(!pdf) return;
+if(rendering){pending=true;return;}
+rendering=true;
+
+try{
+const currentPage = page;
+const p = await pdf.getPage(currentPage);
+const base = p.getViewport({scale:1});
+const width = Math.min($('viewer').clientWidth-24,1100);
+const scale = width/base.width*zoom;
+const viewport = p.getViewport({scale});
+const ratio = Math.min(window.devicePixelRatio||1,2);
+const canvas = $('pdfCanvas');
+
+canvas.width = Math.ceil(viewport.width*ratio);
+canvas.height = Math.ceil(viewport.height*ratio);
+canvas.style.width = viewport.width+'px';
+canvas.style.height = viewport.height+'px';
+
+await p.render({
+canvasContext:canvas.getContext('2d'),
+viewport,
+transform:[ratio,0,0,ratio,0,0]
+}).promise;
+
+$('pageInfo').textContent = currentPage+' / '+pdf.numPages;
+$('prev').disabled = page<=1;
+$('next').disabled = page>=pdf.numPages;
+$('status').textContent = '';
+}catch(e){
+$('status').textContent = 'Sayfa görüntülenemedi. PDF İndir seçeneğini kullanabilirsiniz.';
+}finally{
+rendering=false;
+if(pending){pending=false;render();}
+}
+}
+
+$('prev').onclick=()=>{if(pdf&&page>1){page--;render();}};
+$('next').onclick=()=>{if(pdf&&page<pdf.numPages){page++;render();}};
+$('plus').onclick=()=>{zoom=Math.min(zoom+.25,3);render();};
+$('minus').onclick=()=>{zoom=Math.max(zoom-.25,.5);render();};
+$('fit').onclick=()=>{zoom=1;render();};
+
+$('full').onclick=async()=>{
+try{
+if(document.fullscreenElement){
+await document.exitFullscreen();
+}else if(document.documentElement.requestFullscreen){
+await document.documentElement.requestFullscreen();
+}else{
+$('status').textContent='Cihazınız tam ekran modunu desteklemiyor.';
+}
+}catch(e){
+$('status').textContent='Tam ekran modu açılamadı.';
+}
+};
+
+document.addEventListener('keydown',e=>{
+if(e.key==='ArrowRight')$('next').click();
+if(e.key==='ArrowLeft')$('prev').click();
+});
+
+window.addEventListener('resize',render);
+
+try{
+pdf=await pdfjsLib.getDocument(catalog.file).promise;
+await render();
+}catch(e){
+$('status').textContent='Katalog yüklenemedi. PDF İndir seçeneğini kullanabilirsiniz.';
+}
+</script>
+</body>
+</html>
