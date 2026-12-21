@@ -8,22 +8,24 @@
 <title>PELRINA DIGITAL | Katalog</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101010;color:#d4af37;font-family:Arial,sans-serif}
-header{text-align:center;padding:22px 12px;border-bottom:1px solid #55451f}
-h1{font-size:24px;letter-spacing:3px;margin:0 0 8px}
+body{margin:0;background:#101010;color:#d4af37;font-family:Arial,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{text-align:center;padding:16px 10px;border-bottom:1px solid #55451f}
+h1{font-size:24px;letter-spacing:3px;margin:0 0 6px}
 #catalogTitle{font-size:14px;color:#eee}
-.toolbar{position:sticky;top:0;z-index:10;background:#181818;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;padding:12px;border-bottom:1px solid #55451f}
+.toolbar{background:#181818;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid #55451f}
 button,a.btn{background:#202020;color:#d4af37;border:1px solid #d4af37;border-radius:6px;padding:10px 14px;font-size:14px;cursor:pointer;text-decoration:none}
 button:hover,a.btn:hover{background:#d4af37;color:#111}
 button:disabled{opacity:.35;cursor:default}
 #pageInfo{font-size:14px;min-width:65px;text-align:center}
-#viewer{padding:18px 10px;overflow:auto;text-align:center}
-canvas{display:block;margin:auto;background:white;box-shadow:0 4px 25px #0009}
-#status{text-align:center;padding:12px;color:#ddd}
-footer{text-align:center;padding:20px;font-size:12px;letter-spacing:2px}
+#viewer{flex:1;min-height:0;overflow:auto;padding:12px;position:relative}
+#stage{display:flex;min-width:100%;min-height:100%;width:max-content;align-items:center;justify-content:center}
+canvas{display:block;flex-shrink:0;box-shadow:0 4px 25px #0009}
+#status{text-align:center;font-size:12px;color:#d4af37;min-height:16px}
+footer{text-align:center;padding:8px;font-size:10px;letter-spacing:2px}
 @media(max-width:600px){
 h1{font-size:19px}
-button,a.btn{padding:9px;font-size:12px}
+header{padding:12px 8px}
+button,a.btn{padding:8px;font-size:12px}
 .toolbar{gap:5px}
 }
 </style>
@@ -36,9 +38,9 @@ button,a.btn{padding:9px;font-size:12px}
 
 <div class="toolbar">
 <a class="btn" href="./">Ana Sayfa</a>
-<button id="prev" disabled>❮</button>
+<button id="prev" disabled aria-label="Önceki sayfa">❮</button>
 <span id="pageInfo">— / —</span>
-<button id="next" disabled>❯</button>
+<button id="next" disabled aria-label="Sonraki sayfa">❯</button>
 <button id="minus" aria-label="Uzaklaştır">−</button>
 <button id="plus" aria-label="Yakınlaştır">+</button>
 <button id="fit">Sığdır</button>
@@ -46,83 +48,164 @@ button,a.btn{padding:9px;font-size:12px}
 <a class="btn" id="download" download>PDF İndir</a>
 </div>
 
-<div id="status" role="status">Katalog yükleniyor...</div>
 <main id="viewer">
-<canvas id="pdfCanvas"></canvas>
+<div id="stage"></div>
 </main>
+<div id="status" role="status">Katalog yükleniyor...</div>
 <footer>YARATICILIĞIN DİJİTAL GÜCÜ</footer>
 
 <script type="module">
-import * as pdfjsLib from
-'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+const $ = id => document.getElementById(id);
 
 const catalogs = {
-ana: {
+ana:{
 title:'Ana Hizmet ve Fiyat Kataloğu',
 file:'PELRINA-DIGITAL-Ana-Katalog-Final.pdf'
 },
-hizli: {
+hizli:{
 title:'Hızlı Satış Kataloğu',
 file:'PELRINA-DIGITAL-Hizli-Satis-Katalogu-Final.pdf'
 }
 };
 
 const key = new URLSearchParams(location.search).get('katalog');
-const catalog = key === 'hizli' ? catalogs.hizli : catalogs.ana;
-const $ = id => document.getElementById(id);
+const catalog = key==='hizli' ? catalogs.hizli : catalogs.ana;
 
-$('catalogTitle').textContent = catalog.title;
-$('download').href = catalog.file;
+$('catalogTitle').textContent=catalog.title;
+$('download').href=catalog.file;
 
-let pdf, page = 1, zoom = 1;
-let rendering = false, pending = false;
+let pdf;
+let page=1;
+let zoom=1;
+let requestId=0;
+let resizeTimer;
+let busy=false;
 
-async function render(){
-if(!pdf) return;
-if(rendering){pending=true;return;}
-rendering=true;
+const cache=new Map();
 
-try{
-const currentPage = page;
-const p = await pdf.getPage(currentPage);
-const base = p.getViewport({scale:1});
-const width = Math.min($('viewer').clientWidth-24,1100);
-const scale = width/base.width*zoom;
-const viewport = p.getViewport({scale});
-const ratio = Math.min(window.devicePixelRatio||1,2);
-const canvas = $('pdfCanvas');
+function dimensions(){
+return {
+w:Math.max(100,$('viewer').clientWidth-24),
+h:Math.max(100,$('viewer').clientHeight-24),
+z:zoom,
+ratio:Math.min(window.devicePixelRatio||1,2)
+};
+}
 
-canvas.width = Math.ceil(viewport.width*ratio);
-canvas.height = Math.ceil(viewport.height*ratio);
-canvas.style.width = viewport.width+'px';
-canvas.style.height = viewport.height+'px';
+function prepare(number,d){
+const cacheKey=[number,d.w,d.h,d.z,d.ratio].join(':');
+
+if(cache.has(cacheKey)){
+return cache.get(cacheKey);
+}
+
+const promise=(async()=>{
+const p=await pdf.getPage(number);
+const base=p.getViewport({scale:1});
+const scale=Math.min(
+d.w/base.width,
+d.h/base.height
+)*d.z;
+
+const viewport=p.getViewport({scale});
+const canvas=document.createElement('canvas');
+
+canvas.width=Math.ceil(viewport.width*d.ratio);
+canvas.height=Math.ceil(viewport.height*d.ratio);
+canvas.style.width=viewport.width+'px';
+canvas.style.height=viewport.height+'px';
 
 await p.render({
 canvasContext:canvas.getContext('2d'),
 viewport,
-transform:[ratio,0,0,ratio,0,0]
+transform:[d.ratio,0,0,d.ratio,0,0]
 }).promise;
 
-$('pageInfo').textContent = currentPage+' / '+pdf.numPages;
-$('prev').disabled = page<=1;
-$('next').disabled = page>=pdf.numPages;
-$('status').textContent = '';
-}catch(e){
-$('status').textContent = 'Sayfa görüntülenemedi. PDF İndir seçeneğini kullanabilirsiniz.';
+return canvas;
+})();
+
+cache.set(cacheKey,promise);
+promise.catch(()=>{
+if(cache.get(cacheKey)===promise){
+cache.delete(cacheKey);
+}
+});
+
+while(cache.size>5){
+cache.delete(cache.keys().next().value);
+}
+
+return promise;
+}
+
+function updateControls(){
+$('prev').disabled=!pdf||busy||page<=1;
+$('next').disabled=!pdf||busy||page>=pdf.numPages;
+}
+
+async function show(number){
+if(!pdf||number<1||number>pdf.numPages)return;
+
+const id=++requestId;
+const d=dimensions();
+busy=true;
+updateControls();
+$('status').textContent='';
+
+try{
+const canvas=await prepare(number,d);
+
+if(id!==requestId)return;
+
+// Yeni sayfa hazır olana kadar eski sayfa korunur.
+$('stage').replaceChildren(canvas);
+page=number;
+$('pageInfo').textContent=page+' / '+pdf.numPages;
+$('viewer').scrollTop=0;
+$('viewer').scrollLeft=0;
+
+// Sonraki ve önceki sayfaları arka planda hazırla.
+if(page<pdf.numPages){
+prepare(page+1,d).catch(()=>{});
+}
+if(page>1){
+prepare(page-1,d).catch(()=>{});
+}
+
+}catch(error){
+if(id===requestId){
+$('status').textContent='Sayfa yüklenemedi. Tekrar deneyin veya PDF dosyasını indirin.';
+}
 }finally{
-rendering=false;
-if(pending){pending=false;render();}
+if(id===requestId){
+busy=false;
+updateControls();
+}
 }
 }
 
-$('prev').onclick=()=>{if(pdf&&page>1){page--;render();}};
-$('next').onclick=()=>{if(pdf&&page<pdf.numPages){page++;render();}};
-$('plus').onclick=()=>{zoom=Math.min(zoom+.25,3);render();};
-$('minus').onclick=()=>{zoom=Math.max(zoom-.25,.5);render();};
-$('fit').onclick=()=>{zoom=1;render();};
+$('prev').onclick=()=>{
+if(!busy)show(page-1);
+};
+
+$('next').onclick=()=>{
+if(!busy)show(page+1);
+};
+
+$('plus').onclick=()=>{
+zoom=Math.min(zoom+.25,3);
+show(page);
+};
+
+$('minus').onclick=()=>{
+zoom=Math.max(zoom-.25,.5);
+show(page);
+};
+
+$('fit').onclick=()=>{
+zoom=1;
+show(page);
+};
 
 $('full').onclick=async()=>{
 try{
@@ -143,11 +226,28 @@ if(e.key==='ArrowRight')$('next').click();
 if(e.key==='ArrowLeft')$('prev').click();
 });
 
-window.addEventListener('resize',render);
+function resize(){
+clearTimeout(resizeTimer);
+resizeTimer=setTimeout(()=>{
+cache.clear();
+show(page);
+},180);
+}
+
+window.addEventListener('resize',resize);
+document.addEventListener('fullscreenchange',resize);
 
 try{
+const pdfjsLib=await import(
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'
+);
+
+pdfjsLib.GlobalWorkerOptions.workerSrc=
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
 pdf=await pdfjsLib.getDocument(catalog.file).promise;
-await render();
+await show(1);
+
 }catch(e){
 $('status').textContent='Katalog yüklenemedi. PDF İndir seçeneğini kullanabilirsiniz.';
 }
